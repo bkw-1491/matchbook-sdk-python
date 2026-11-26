@@ -1,6 +1,6 @@
 [project]
 name = "matchbook-sdk"
-version = "0.1.2"
+version = "0.1.3"
 description = "Python client for the Matchbook Betting Exchange REST API"
 readme = "README.md"
 license = "MIT"

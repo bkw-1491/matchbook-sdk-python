@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from matchbook.exceptions import MatchbookDecodeError
-from matchbook.markets.resources import Price, Runner
+from matchbook.markets.resources import EventParticipant, Price, Runner
 from matchbook.resources import BaseModel
 from matchbook.utils import decode
 
@@ -70,3 +70,13 @@ def test_a_wrong_shape_is_a_decode_error(tp, value):
 def test_decoding_again_gives_the_same():
     assert decode(Runner, {"id": 1, "name": "a", "prices": [PRICE]}) == decode(
         Runner, {"id": 1, "name": "a", "prices": [dict(PRICE)]})
+
+
+@pytest.mark.parametrize("number", [5, "5", None])
+def test_a_participant_number_decodes_as_an_int_or_a_string(number: object):
+    """
+    A participant's cloth number decodes whether Matchbook sends it as an
+    integer or a string.
+    """
+    body = {"id": 1, "participant-name": "Alpha", "number": number}
+    assert decode(EventParticipant, body).number == number

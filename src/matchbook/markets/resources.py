@@ -187,7 +187,8 @@ class EventParticipant(BaseModel):
     """
     id: int
     participant_name: str | None = None
-    number: str | None = None
+    # The cloth number, which Matchbook sends as a string or a bare integer
+    number: str | int | None = None
     event_id: int | None = None
 
 
