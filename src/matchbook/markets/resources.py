@@ -1,4 +1,7 @@
 from datetime import datetime
+from typing import ClassVar
+
+from msgspec import field
 
 from matchbook.resources import BaseModel, PagedResponse, Response
 
@@ -11,6 +14,7 @@ class Sport(BaseModel, kw_only=True):
     name: str
     type: str | None = None
     slug: str | None = None
+    url_name: str | None = None
 
 
 class SportsResponse(PagedResponse, kw_only=True):
@@ -40,20 +44,30 @@ class PopularSportsResponse(Response, kw_only=True):
     The most popular sports in the caller's country.
     """
     sports: list[Sport] = []
-    country_id: str | None = None
+    # Sent in snake_case, unlike the other keys
+    country_id: str | None = field(default=None, name="country_id")
     last_updated: datetime | None = None
     meta_tags: list[MetaTag] = []
 
 
-class Navigation(Response, kw_only=True):
+class NavigationTree(BaseModel, kw_only=True):
     """
-    The root of the navigation tree; walk ``meta_tags`` down to events' tags.
+    The root of one navigation tree; walk ``meta_tags`` down to events' tags.
     """
     id: int
     name: str
     tree_id: int | None = None
     url_name: str | None = None
     meta_tags: list[MetaTag] = []
+
+
+class Navigation(Response, kw_only=True):
+    """
+    The navigation trees, which Matchbook sends as a bare array.
+    """
+    ARRAY_FIELD: ClassVar[str | None] = "trees"
+
+    trees: list[NavigationTree] = []
 
 
 class Price(BaseModel, kw_only=True):
@@ -98,6 +112,7 @@ class Runner(Response, kw_only=True):
     handicap: float | None = None
     event_participant_id: int | None = None
     prices: list[Price] = []
+    last_price_update_time: datetime | None = None
 
     def available_to_back(self) -> list[Price]:
         """
@@ -139,6 +154,7 @@ class Market(Response, kw_only=True):
     event_id: int | None = None
     status: str | None = None
     market_type: str | None = None
+    product: str | None = None
     type: str | None = None
     start: datetime | None = None
     live: bool | None = None
@@ -178,6 +194,7 @@ class EventParticipant(BaseModel, kw_only=True):
     # The cloth number, which Matchbook sends as a string or a bare integer
     number: str | int | None = None
     event_id: int | None = None
+    is_home_participant: bool | None = None
 
 
 class Event(Response, kw_only=True):
@@ -197,6 +214,8 @@ class Event(Response, kw_only=True):
     in_running_flag: bool | None = None
     allow_live_betting: bool | None = None
     volume: float | None = None
+    trendable: bool | None = None
+    external_source_id: str | None = None
     category_id: list[int] = []
     markets: list[Market] = []
     market_ids: list[int] = []

@@ -40,7 +40,7 @@ offer = client.submit_offer(runner_id, "back", odds=2.5, stake=10,
                             keep_in_play=False, odds_type="DECIMAL").offers[0]
 print(offer.status, offer.stake_matched, offer.remaining)
 
-client.edit_offer(offer.id, new_odds=2.6)
+client.edit_offer(offer.id, new_odds=2.6, new_stake=10)    # both, even to change one
 client.cancel_offer(offer.id)
 
 # temp_id is your own reference, echoed back as Offer.temp_id (responses do not keep request order)

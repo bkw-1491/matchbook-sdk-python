@@ -33,13 +33,14 @@ class OfferEditRequest(BaseModel, kw_only=True):
 
     :param id: Offer to edit.
     :param new_odds: Odds after the edit.
-    :param new_stake: Remaining unmatched stake after the edit.
+    :param new_stake: Remaining unmatched stake after the edit. Matchbook needs both new
+        values, even to change only one.
     :param current_odds: Odds before the edit; if given and stale, the edit fails.
     :param current_stake: Remaining stake before the edit; if given and stale, the edit fails.
     """
     id: int
-    new_odds: float | None = None
-    new_stake: float | None = None
+    new_odds: float
+    new_stake: float
     current_odds: float | None = None
     current_stake: float | None = None
 
@@ -115,6 +116,7 @@ class Offer(Response, kw_only=True):
     market_id: int | None = None
     market_name: str | None = None
     market_type: str | None = None
+    product: str | None = None
     runner_id: int | None = None
     runner_name: str | None = None
     sport_id: int | None = None
@@ -136,9 +138,12 @@ class Offer(Response, kw_only=True):
     commission_reserve: float | None = None
     currency: str | None = None
     created_at: datetime | None = None
+    last_modified_time: datetime | None = None
     status: str | None = None
+    cancellation_reason: str | None = None
     in_play: bool | None = None
     keep_in_play: bool | None = None
+    use_bonus: bool | None = None
     delay: float | None = None
     matched_bets: list[MatchedBet] = []
     offer_edit: OfferEdit | None = None
@@ -196,6 +201,7 @@ class AggregatedMatchedBetsResponse(PagedResponse, kw_only=True):
     Matched bets aggregated per runner and side.
     """
     currency: str | None = None
+    language: str | None = None
     exchange_type: str | None = None
     odds_type: str | None = None
     matched_bets: list[AggregatedMatchedBet] = []

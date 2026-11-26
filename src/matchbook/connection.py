@@ -131,7 +131,11 @@ class MatchbookConnection:
                 {k: quote(str(v), safe="") for k, v in path_params.items()})
         body, sent_at, received_at, latency_ms = self._send(method, path, params, json)
         try:
-            result = decode(model, body or b"{}")
+            content = body or b"{}"
+            field = getattr(model, "ARRAY_FIELD", None)
+            if field and content.lstrip()[:1] == b"[":
+                content = b'{"' + field.encode() + b'":' + content + b"}"
+            result = decode(model, content)
         except MatchbookDecodeError as exc:
             raise MatchbookDecodeError(
                 f"{method} {path}: body does not fit {model.__name__}") from exc

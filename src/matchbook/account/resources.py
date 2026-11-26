@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from typing import ClassVar
 
 from matchbook.markets.resources import Sport
 from matchbook.resources import BaseModel, Response
@@ -91,7 +92,13 @@ class Account(Response, kw_only=True):
     The logged-in account's details, preferences and funds.
     """
     id: int
+    user_id: int | None = None
     username: str
+    given_names: str | None = None
+    family_names: str | None = None
+    email: str | None = None
+    date_of_birth: date | None = None
+    exclude_casino: bool | None = None
     status: str | None = None
     commission_type: str | None = None
     currency: str | None = None
@@ -122,14 +129,15 @@ class Balance(Response, kw_only=True):
     exposure: float
     commission_reserve: float
     free_funds: float
+    bonus_free_funds: float | None = None
 
 
 class AccountSportsResponse(Response, kw_only=True):
     """
-    The sports the account has placed offers on.
-
-    The docs give no example of this response; check ``raw`` if ``sports`` is empty.
+    The sports the account has placed offers on; Matchbook sends them as a bare array.
     """
+    ARRAY_FIELD: ClassVar[str | None] = "sports"
+
     sports: list[Sport] = []
 
 
@@ -138,6 +146,7 @@ class CountriesResponse(Response, kw_only=True):
     Every country.
     """
     countries: list[Country] = []
+    total: int | None = None
 
 
 class RegionsResponse(Response, kw_only=True):
@@ -145,3 +154,4 @@ class RegionsResponse(Response, kw_only=True):
     A country's regions.
     """
     regions: list[Region] = []
+    total: int | None = None

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Literal, cast
+from typing import Any, ClassVar, Literal, cast
 
 import msgspec
 
@@ -70,6 +70,9 @@ class Response(BaseModel, kw_only=True):
     :ivar latency_ms: Milliseconds from sending to the response, timed on a
         monotonic clock, so not exactly ``received_at - sent_at``.
     """
+    # The field a bare JSON array answer decodes into, for endpoints that send one.
+    ARRAY_FIELD: ClassVar[str | None] = None
+
     raw_json: bytes = b""
     sent_at: datetime = cast(datetime, None)
     received_at: datetime = cast(datetime, None)

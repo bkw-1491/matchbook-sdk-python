@@ -12,7 +12,7 @@ from matchbook.betting.resources import (
     PositionsResponse,
 )
 from matchbook.endpoints import Endpoints
-from matchbook.exceptions import MatchbookAPIError, MatchbookInvalidRequestError
+from matchbook.exceptions import MatchbookAPIError
 from matchbook.resources import (
     AggregationType,
     CancellationReason,
@@ -119,8 +119,8 @@ class BettingEndpoints(Endpoints):
         self,
         offer_id: int,
         *,
-        new_odds: float | None = None,
-        new_stake: float | None = None,
+        new_odds: float,
+        new_stake: float,
         current_odds: float | None = None,
         current_stake: float | None = None,
     ) -> Offer:
@@ -130,14 +130,12 @@ class BettingEndpoints(Endpoints):
 
         :param offer_id: Offer to edit.
         :param new_odds: Odds after the edit.
-        :param new_stake: Remaining unmatched stake after the edit.
+        :param new_stake: Remaining unmatched stake after the edit. Matchbook needs both new
+            values, even to change only one.
         :param current_odds: Odds before the edit; if given and stale, the edit fails.
         :param current_stake: Remaining stake before the edit; if given and stale, the edit fails.
         :returns: The offer, with its ``offer_edit``.
-        :raises MatchbookInvalidRequestError: If neither ``new_odds`` nor ``new_stake`` is given.
         """
-        if new_odds is None and new_stake is None:
-            raise MatchbookInvalidRequestError("edit_offer needs new_odds or new_stake")
         edit = OfferEditRequest(
             id=offer_id, new_odds=new_odds, new_stake=new_stake,
             current_odds=current_odds, current_stake=current_stake)

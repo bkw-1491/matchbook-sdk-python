@@ -116,13 +116,11 @@ def test_edit_offer_puts_to_the_offer_path():
     """
     client, http = client_with((200, {"id": 7, "status": "edited", "offer-edit": {
         "id": 8, "offer-id": 7, "status": "applied", "edit-time": "2018-10-02T10:14:38.315Z"}}))
-    offer = client.edit_offer(7, new_odds=3.0)
+    offer = client.edit_offer(7, new_odds=3.0, new_stake=10.0)
     assert http.sent[0]["method"] == "PUT"
     assert http.sent[0]["url"].endswith("/edge/rest/v2/offers/7")
-    assert http.sent[0]["json"] == {"new-odds": 3.0}
+    assert http.sent[0]["json"] == {"new-odds": 3.0, "new-stake": 10.0}
     assert offer.offer_edit and offer.offer_edit.status == "applied"
-    with pytest.raises(MatchbookInvalidRequestError):
-        client.edit_offer(7)
 
 
 def test_submit_offers_returns_a_partly_failed_answer_sent_as_400():

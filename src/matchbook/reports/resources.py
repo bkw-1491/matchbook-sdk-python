@@ -26,6 +26,7 @@ class TransactionsResponse(PagedResponse, kw_only=True):
     One page of wallet transactions.
     """
     currency: str | None = None
+    net_deposit: float | None = None
     language: str | None = None
     transactions: list[Transaction] = []
 
@@ -111,11 +112,14 @@ class SettledBet(BaseModel, kw_only=True):
     """
     id: int
     offer_id: int | None = None
+    offer_reference_id: str | None = None
     odds: float | None = None
+    decimal_odds: float | None = None
     stake: float | None = None
     adjusted: bool | None = None
     originator: bool | None = None
     in_play: bool | None = None
+    use_bonus: bool | None = None
     submitted_time: datetime | None = None
     matched_time: datetime | None = None
     settled_time: datetime | None = None
@@ -150,6 +154,8 @@ class SettledMarket(BaseModel, kw_only=True):
     event_id: int | None = None
     event_name: str | None = None
     sport_id: int | None = None
+    product: str | None = None
+    stake: float | None = None
     start_time: datetime | None = None
     settled_time: datetime | None = None
     profit_and_loss: float | None = None

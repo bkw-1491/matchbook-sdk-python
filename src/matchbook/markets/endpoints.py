@@ -91,7 +91,7 @@ class MarketsEndpoints(Endpoints):
 
         :param offset: Position of the first row.
         :param per_page: Rows per page.
-        :returns: The tree's root.
+        :returns: The trees, one per root.
         """
         return self.conn.call(Navigation, "GET", "/edge/rest/navigation", params={
             "offset": offset,
