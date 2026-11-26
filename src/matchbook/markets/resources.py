@@ -32,7 +32,7 @@ class MetaTag(BaseModel, kw_only=True):
     name: str
     type: str | None = None
     url_name: str | None = None
-    meta_tags: list["MetaTag"] = []
+    meta_tags: "list[MetaTag]" = []
 
 
 class PopularSportsResponse(Response, kw_only=True):

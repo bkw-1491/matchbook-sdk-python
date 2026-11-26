@@ -1,12 +1,13 @@
+import msgspec
 import inspect
+
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import datetime, timezone
 from functools import cache
-from typing import Any, TypeVar, cast
-
-import msgspec
+from typing import Any, TypeVar
 
 from matchbook.exceptions import MatchbookDecodeError, MatchbookInvalidRequestError
+
 
 T = TypeVar("T")
 Item = TypeVar("Item")
@@ -81,10 +82,10 @@ def drop_nulls(value: Any) -> Any:
     Remove every null object member from decoded JSON.
     """
     if isinstance(value, dict):
-        return {k: drop_nulls(v) for k, v in cast(dict[str, Any], value).items()
+        return {k: drop_nulls(v) for k, v in value.items()
                 if v is not None}
     if isinstance(value, list):
-        return [drop_nulls(v) for v in cast(list[Any], value)]
+        return [drop_nulls(v) for v in value]
     return value
 
 
