@@ -1,11 +1,9 @@
-from dataclasses import dataclass
 from datetime import datetime
 
 from matchbook.resources import Response
 
 
-@dataclass(kw_only=True, slots=True)
-class Heartbeat(Response):
+class Heartbeat(Response, kw_only=True):
     """
     The account's dead-man's switch.
 

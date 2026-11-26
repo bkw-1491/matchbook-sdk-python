@@ -25,9 +25,10 @@ class FakeSession(requests.Session):
         self.replies = list(replies)
         self.sent: list[dict[str, Any]] = []
 
-    def request(self, method, url, params=None, json=None, headers=None, **kwargs):  # type: ignore[override]
+    def request(self, method, url, params=None, data=None, headers=None, **kwargs):  # type: ignore[override]
+        body = None if data is None else json.loads(data)
         self.sent.append(
-            {"method": method, "url": url, "params": params, "json": json, "headers": headers})
+            {"method": method, "url": url, "params": params, "json": body, "headers": headers})
         status, body = self.replies.pop(0)
         response = requests.Response()
         response.status_code = status

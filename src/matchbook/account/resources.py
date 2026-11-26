@@ -1,12 +1,10 @@
-from dataclasses import dataclass, field
 from datetime import datetime
 
 from matchbook.markets.resources import Sport
 from matchbook.resources import BaseModel, Response
 
 
-@dataclass(kw_only=True, slots=True)
-class Name(BaseModel):
+class Name(BaseModel, kw_only=True):
     """
     An account holder's name.
     """
@@ -14,8 +12,7 @@ class Name(BaseModel):
     last: str | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class Country(BaseModel):
+class Country(BaseModel, kw_only=True):
     """
     A country, as used for account registration.
     """
@@ -24,8 +21,7 @@ class Country(BaseModel):
     country_code: str | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class Region(BaseModel):
+class Region(BaseModel, kw_only=True):
     """
     A region within a country, as used for account registration.
     """
@@ -33,8 +29,7 @@ class Region(BaseModel):
     name: str
 
 
-@dataclass(kw_only=True, slots=True)
-class Address(BaseModel):
+class Address(BaseModel, kw_only=True):
     """
     An account holder's address.
     """
@@ -48,8 +43,7 @@ class Address(BaseModel):
     country: Country | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class SessionAccount(BaseModel):
+class SessionAccount(BaseModel, kw_only=True):
     """
     The account summary returned on login.
     """
@@ -74,8 +68,7 @@ class SessionAccount(BaseModel):
     bet_slip_pinned: bool | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class Session(Response):
+class Session(Response, kw_only=True):
     """
     A Matchbook session; ``session_token`` authenticates later calls.
 
@@ -93,8 +86,7 @@ class Session(Response):
     last_login: datetime | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class Account(Response):
+class Account(Response, kw_only=True):
     """
     The logged-in account's details, preferences and funds.
     """
@@ -115,11 +107,10 @@ class Account(Response):
     show_position: bool | None = None
     show_odds_rounding_message: bool | None = None
     bet_slip_pinned: bool | None = None
-    roles: list[str] = field(default_factory=list)
+    roles: list[str] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class Balance(Response):
+class Balance(Response, kw_only=True):
     """
     The logged-in account's funds.
 
@@ -133,27 +124,24 @@ class Balance(Response):
     free_funds: float
 
 
-@dataclass(kw_only=True, slots=True)
-class AccountSportsResponse(Response):
+class AccountSportsResponse(Response, kw_only=True):
     """
     The sports the account has placed offers on.
 
     The docs give no example of this response; check ``raw`` if ``sports`` is empty.
     """
-    sports: list[Sport] = field(default_factory=list)
+    sports: list[Sport] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class CountriesResponse(Response):
+class CountriesResponse(Response, kw_only=True):
     """
     Every country.
     """
-    countries: list[Country] = field(default_factory=list)
+    countries: list[Country] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class RegionsResponse(Response):
+class RegionsResponse(Response, kw_only=True):
     """
     A country's regions.
     """
-    regions: list[Region] = field(default_factory=list)
+    regions: list[Region] = []

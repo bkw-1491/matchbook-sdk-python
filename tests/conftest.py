@@ -1,17 +1,16 @@
-import dataclasses
 import os
 import types
 import typing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import msgspec
 import pytest
 from dotenv import load_dotenv
 
-from matchbook import MatchbookClient, MatchbookError
+from matchbook import MatchbookClient
 from matchbook.markets import Event, Market, Runner
-from matchbook.resources import BaseModel
-from matchbook.utils import get_fields, parse_datetime, to_snake_case
+from matchbook.resources import TIMINGS, BaseModel
 
 load_dotenv(Path(__file__).parents[1] / ".env")
 
@@ -87,11 +86,6 @@ def schema_errors(tp: typing.Any, value: typing.Any, path: str = "$") -> list[st
     if value is None:
         return [] if optional or tp is typing.Any else [f"{path}: null for non-optional {tp}"]
     if origin in (typing.Union, types.UnionType):
-        models = [a for a in args if dataclasses.is_dataclass(a)]
-        if models and isinstance(value, dict):
-            keys = {to_snake_case(k) for k in value}
-            best = max(models, key=lambda m: len(keys & set(get_fields(m))))
-            return schema_errors(best, value, path)
         return schema_errors(args[0], value, path) if len(args) == 1 else []
     if origin is typing.Literal:
         return [] if value in typing.get_args(tp) else [f"{path}: {value!r} not in {tp}"]
@@ -103,30 +97,25 @@ def schema_errors(tp: typing.Any, value: typing.Any, path: str = "$") -> list[st
         if not isinstance(value, dict):
             return [f"{path}: expected an object, got {type(value).__name__}"]
         return [p for k, v in value.items() for p in schema_errors(args[1], v, f"{path}.{k}")]
-    if dataclasses.is_dataclass(tp):
-        model: typing.Any = tp
+    if isinstance(tp, type) and issubclass(tp, msgspec.Struct):
         if not isinstance(value, dict):
             return [f"{path}: expected an object, got {type(value).__name__}"]
-        model_fields = get_fields(tp)
-        given = {to_snake_case(k): (k, v) for k, v in value.items()}
-        found = [f"{path}.{k}: not declared by {model.__name__}"
-                 for name, (k, _) in given.items() if name not in model_fields]
-        for field in dataclasses.fields(tp):
-            if not field.init or field.name == "raw":
+        # Keys must match exactly: one in another case would decode as unset.
+        model_fields = {f.encode_name: f for f in msgspec.structs.fields(tp)
+                        if f.name not in TIMINGS}
+        found = [f"{path}.{k}: not declared by {tp.__name__}"
+                 for k in value if k not in model_fields]
+        for key, field in model_fields.items():
+            if key not in value:
+                if field.required:
+                    found.append(f"{path}: {tp.__name__}.{field.name} missing")
                 continue
-            required = (field.default is dataclasses.MISSING
-                        and field.default_factory is dataclasses.MISSING)
-            if field.name not in given:
-                if required:
-                    found.append(f"{path}: {model.__name__}.{field.name} missing")
-                continue
-            key, sub = given[field.name]
-            found += schema_errors(model_fields[field.name], sub, f"{path}.{key}")
+            found += schema_errors(field.type, value[key], f"{path}.{key}")
         return found
     if tp is datetime:
         try:
-            parse_datetime(value)
-        except MatchbookError:
+            msgspec.convert(value, datetime)
+        except msgspec.ValidationError:
             return [f"{path}: {value!r} is not a timestamp"]
         return []
     if tp is float:

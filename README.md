@@ -3,7 +3,7 @@
 A Python client for the [Matchbook Betting Exchange API](https://developers.matchbook.com) (REST).
 
 - One typed method per endpoint on a single `MatchbookClient`
-- Responses are dataclasses; each keeps its raw JSON (`.raw`) plus `sent_at`, `received_at` and `latency_ms`
+- Responses are [msgspec](https://jcristharif.com/msgspec/) Structs decoded straight from the response bytes; each keeps its body (`.raw_json`, or decoded as `.raw`) plus `sent_at`, `received_at` and `latency_ms`
 - Endpoints are grouped as `account`, `markets`, `betting`, `reports` and `heartbeat`
 
 ```sh

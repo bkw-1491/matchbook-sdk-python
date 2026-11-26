@@ -1,11 +1,9 @@
-from dataclasses import dataclass, field
 from datetime import datetime
 
 from matchbook.resources import BaseModel, PagedResponse
 
 
-@dataclass(kw_only=True, slots=True)
-class Transaction(BaseModel):
+class Transaction(BaseModel, kw_only=True):
     """
     A wallet transaction.
 
@@ -23,18 +21,16 @@ class Transaction(BaseModel):
     product: str | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class TransactionsResponse(PagedResponse):
+class TransactionsResponse(PagedResponse, kw_only=True):
     """
     One page of wallet transactions.
     """
     currency: str | None = None
     language: str | None = None
-    transactions: list[Transaction] = field(default_factory=list)
+    transactions: list[Transaction] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class CurrentBet(BaseModel):
+class CurrentBet(BaseModel, kw_only=True):
     """
     A matched bet on a market not yet settled.
     """
@@ -48,8 +44,7 @@ class CurrentBet(BaseModel):
     liability: float | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class CurrentOffer(BaseModel):
+class CurrentOffer(BaseModel, kw_only=True):
     """
     An offer on a market not yet settled.
     """
@@ -62,8 +57,7 @@ class CurrentOffer(BaseModel):
     liability: float | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class CurrentSelection(BaseModel):
+class CurrentSelection(BaseModel, kw_only=True):
     """
     Bets or offers on one runner and side, with their totals.
 
@@ -77,12 +71,11 @@ class CurrentSelection(BaseModel):
     stake: float | None = None
     liability: float | None = None
     potential_profit: float | None = None
-    bets: list[CurrentBet] = field(default_factory=list)
-    offers: list[CurrentOffer] = field(default_factory=list)
+    bets: list[CurrentBet] = []
+    offers: list[CurrentOffer] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class CurrentMarket(BaseModel):
+class CurrentMarket(BaseModel, kw_only=True):
     """
     An unsettled market's bets or offers, with totals.
     """
@@ -94,11 +87,10 @@ class CurrentMarket(BaseModel):
     start_time: datetime | None = None
     liability: float | None = None
     potential_profit: float | None = None
-    selections: list[CurrentSelection] = field(default_factory=list)
+    selections: list[CurrentSelection] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class CurrentMarketsResponse(PagedResponse):
+class CurrentMarketsResponse(PagedResponse, kw_only=True):
     """
     One page of unsettled markets with their bets or offers, and grand totals.
     """
@@ -107,11 +99,10 @@ class CurrentMarketsResponse(PagedResponse):
     odds_type: str | None = None
     liability: float | None = None
     potential_profit: float | None = None
-    markets: list[CurrentMarket] = field(default_factory=list)
+    markets: list[CurrentMarket] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class SettledBet(BaseModel):
+class SettledBet(BaseModel, kw_only=True):
     """
     A settled bet.
 
@@ -135,8 +126,7 @@ class SettledBet(BaseModel):
     net_profit_and_loss: float | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class SettledSelection(BaseModel):
+class SettledSelection(BaseModel, kw_only=True):
     """
     Settled bets on one runner and side, with totals.
     """
@@ -148,11 +138,10 @@ class SettledSelection(BaseModel):
     profit_and_loss: float | None = None
     commission: float | None = None
     net_profit_and_loss: float | None = None
-    bets: list[SettledBet] = field(default_factory=list)
+    bets: list[SettledBet] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class SettledMarket(BaseModel):
+class SettledMarket(BaseModel, kw_only=True):
     """
     A settled market's bets, with totals.
     """
@@ -167,11 +156,10 @@ class SettledMarket(BaseModel):
     commission_type: str | None = None
     commission: float | None = None
     net_profit_and_loss: float | None = None
-    selections: list[SettledSelection] = field(default_factory=list)
+    selections: list[SettledSelection] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class SettledBetsResponse(PagedResponse):
+class SettledBetsResponse(PagedResponse, kw_only=True):
     """
     One page of settled markets with their bets, and grand totals.
     """
@@ -181,4 +169,4 @@ class SettledBetsResponse(PagedResponse):
     profit_and_loss: float | None = None
     commission: float | None = None
     net_profit_and_loss: float | None = None
-    markets: list[SettledMarket] = field(default_factory=list)
+    markets: list[SettledMarket] = []

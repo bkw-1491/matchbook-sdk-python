@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote
 
+import msgspec
 import requests
 
 from matchbook.exceptions import (
@@ -93,7 +94,11 @@ class MatchbookConnection:
         :raises MatchbookTransportError: If no response was received.
         :raises MatchbookDecodeError: If a 2xx body is not JSON.
         """
-        return self._send(method, path, params, json)[0]
+        content = self._send(method, path, params, json)[0]
+        try:
+            return msgspec.json.decode(content) if content else None
+        except msgspec.DecodeError as exc:
+            raise MatchbookDecodeError(f"{method} {path} returned a non-JSON body") from exc
 
     def call(
         self,
@@ -126,10 +131,11 @@ class MatchbookConnection:
                 {k: quote(str(v), safe="") for k, v in path_params.items()})
         body, sent_at, received_at, latency_ms = self._send(method, path, params, json)
         try:
-            result = decode(model, body or {})
+            result = decode(model, body or b"{}")
         except MatchbookDecodeError as exc:
             raise MatchbookDecodeError(
                 f"{method} {path}: body does not fit {model.__name__}") from exc
+        result.raw_json = body
         result.sent_at = sent_at
         result.received_at = received_at
         result.latency_ms = latency_ms
@@ -141,16 +147,20 @@ class MatchbookConnection:
         path: str,
         params: Mapping[str, Any] | None,
         json: Any,
-    ) -> tuple[Any, datetime, datetime, float]:
+    ) -> tuple[bytes, datetime, datetime, float]:
         """
         Send a request, timing it.
 
-        :returns: The decoded JSON body (or ``None`` if empty), when it was sent and
+        :returns: The undecoded body (empty if none), when it was sent and
             when the response arrived (UTC), and the round trip in milliseconds.
         """
         headers = {"Accept": "application/json"}
         if self.session_token:
             headers["session-token"] = self.session_token
+        data = None
+        if json is not None:
+            data = msgspec.json.encode(json)
+            headers["Content-Type"] = "application/json"
         sent_at = datetime.now(timezone.utc)
         started = time.perf_counter()
         try:
@@ -158,7 +168,7 @@ class MatchbookConnection:
                 method,
                 self.base_url + path,
                 params=format_query_params(params or {}),
-                json=json,
+                data=data,
                 headers=headers,
                 timeout=self.timeout,
             )
@@ -172,9 +182,4 @@ class MatchbookConnection:
         if not response.ok:
             raise MatchbookAPIError(
                 response, sent_at=sent_at, received_at=received_at, latency_ms=latency_ms)
-        if not response.content:
-            return None, sent_at, received_at, latency_ms
-        try:
-            return response.json(), sent_at, received_at, latency_ms
-        except ValueError as exc:
-            raise MatchbookDecodeError(f"{method} {path} returned a non-JSON body") from exc
+        return response.content or b"", sent_at, received_at, latency_ms

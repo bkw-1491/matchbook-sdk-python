@@ -1,11 +1,11 @@
-from dataclasses import dataclass, field
 from datetime import datetime
+
+from msgspec import field
 
 from matchbook.resources import BaseModel, FieldError, PagedResponse, Response, Side
 
 
-@dataclass(kw_only=True, slots=True)
-class OfferRequest(BaseModel):
+class OfferRequest(BaseModel, kw_only=True):
     """
     One offer to submit with ``submit_offers``.
 
@@ -27,8 +27,7 @@ class OfferRequest(BaseModel):
     temp_id: str | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class OfferEditRequest(BaseModel):
+class OfferEditRequest(BaseModel, kw_only=True):
     """
     One change to submit with ``edit_offers``.
 
@@ -45,8 +44,7 @@ class OfferEditRequest(BaseModel):
     current_stake: float | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class OfferEdit(Response):
+class OfferEdit(Response, kw_only=True):
     """
     An edit to an offer's odds or stake.
 
@@ -69,19 +67,17 @@ class OfferEdit(Response):
     failure_reason: str | None = None
     delay: float | None = None
     edit_time: datetime | None = None
-    errors: list[FieldError] = field(default_factory=list)
+    errors: list[FieldError] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class OfferEditsResponse(PagedResponse):
+class OfferEditsResponse(PagedResponse, kw_only=True):
     """
     An offer's edits.
     """
-    offer_edits: list[OfferEdit] = field(default_factory=list)
+    offer_edits: list[OfferEdit] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class MatchedBet(BaseModel):
+class MatchedBet(BaseModel, kw_only=True):
     """
     A bet: the part of an offer matched against another user.
     """
@@ -101,8 +97,7 @@ class MatchedBet(BaseModel):
     block_trade_id: int | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class Offer(Response):
+class Offer(Response, kw_only=True):
     """
     An offer: a willingness to bet, matched in whole or part into ``matched_bets``.
 
@@ -145,10 +140,10 @@ class Offer(Response):
     in_play: bool | None = None
     keep_in_play: bool | None = None
     delay: float | None = None
-    matched_bets: list[MatchedBet] = field(default_factory=list)
+    matched_bets: list[MatchedBet] = []
     offer_edit: OfferEdit | None = None
-    offer_edits: list[OfferEdit] = field(default_factory=list)
-    errors: list[FieldError] = field(default_factory=list)
+    offer_edits: list[OfferEdit] = []
+    errors: list[FieldError] = []
 
     @property
     def stake_matched(self) -> float:
@@ -162,8 +157,7 @@ class Offer(Response):
         return self.stake - self.remaining
 
 
-@dataclass(kw_only=True, slots=True)
-class OffersResponse(PagedResponse):
+class OffersResponse(PagedResponse, kw_only=True):
     """
     Offers submitted, edited, cancelled or fetched.
 
@@ -175,11 +169,10 @@ class OffersResponse(PagedResponse):
     currency: str | None = None
     exchange_type: str | None = None
     odds_type: str | None = None
-    offers: list[Offer] = field(default_factory=list)
+    offers: list[Offer] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class AggregatedMatchedBet(BaseModel):
+class AggregatedMatchedBet(BaseModel, kw_only=True):
     """
     Matched bets on one runner and side, rolled into one.
     """
@@ -198,27 +191,24 @@ class AggregatedMatchedBet(BaseModel):
     runner_name: str | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class AggregatedMatchedBetsResponse(PagedResponse):
+class AggregatedMatchedBetsResponse(PagedResponse, kw_only=True):
     """
     Matched bets aggregated per runner and side.
     """
     currency: str | None = None
     exchange_type: str | None = None
     odds_type: str | None = None
-    matched_bets: list[AggregatedMatchedBet] = field(default_factory=list)
+    matched_bets: list[AggregatedMatchedBet] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class MatchedBetsResponse(PagedResponse):
+class MatchedBetsResponse(PagedResponse, kw_only=True):
     """
     One page of matched bets.
     """
-    matched_bets: list[MatchedBet] = field(default_factory=list)
+    matched_bets: list[MatchedBet] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class Position(BaseModel):
+class Position(BaseModel, kw_only=True):
     """
     Profit or loss on a runner if it wins.
 
@@ -230,13 +220,13 @@ class Position(BaseModel):
     runner_id: int
     potential_profit: float | None = None
     potential_loss: float | None = None
-    pnl_on_win: float | None = None
-    pnl_on_lose: float | None = None
+    # The only keys Matchbook sends in camelCase
+    pnl_on_win: float | None = field(default=None, name="pnlOnWin")
+    pnl_on_lose: float | None = field(default=None, name="pnlOnLose")
 
 
-@dataclass(kw_only=True, slots=True)
-class PositionsResponse(PagedResponse):
+class PositionsResponse(PagedResponse, kw_only=True):
     """
     One page of positions.
     """
-    positions: list[Position] = field(default_factory=list)
+    positions: list[Position] = []

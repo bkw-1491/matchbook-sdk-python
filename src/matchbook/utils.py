@@ -1,72 +1,15 @@
-import dataclasses
 import inspect
-import re
-import types
-import typing
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import datetime, timezone
 from functools import cache
-from typing import Any, Literal, TypeVar, Union
+from typing import Any, TypeVar, cast
+
+import msgspec
 
 from matchbook.exceptions import MatchbookDecodeError, MatchbookInvalidRequestError
 
 T = TypeVar("T")
 Item = TypeVar("Item")
-
-CAMEL_BOUNDARY = re.compile(r"(?<!^)(?=[A-Z])")
-ISO_DATETIME = re.compile(
-    r"(?P<base>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)"
-    r"(?:\.(?P<frac>\d+))?"
-    r"(?P<tz>Z|[+-]\d{2}:?\d{2})?$"
-)
-INTEGER = re.compile(r"-?\d+$")
-
-
-@cache
-def to_snake_case(key: str) -> str:
-    """
-    Convert an API key to its field name.
-
-    Matchbook mostly uses kebab-case (``event-id`` -> ``event_id``), with the odd
-    camelCase (``pnlOnWin`` -> ``pnl_on_win``) or snake_case key.
-
-    :param key: JSON key.
-    :returns: Field name.
-    """
-    return CAMEL_BOUNDARY.sub("_", key.lstrip("_")).replace("-", "_").lower()
-
-
-def to_kebab_case(name: str) -> str:
-    """
-    Convert a field name to its API key, e.g. ``keep_in_play`` -> ``keep-in-play``.
-
-    :param name: Field name.
-    :returns: JSON key.
-    """
-    return name.replace("_", "-")
-
-
-def parse_datetime(value: str) -> datetime:
-    """
-    Parse an API timestamp into an aware datetime.
-
-    Digits beyond microseconds are truncated; no offset means UTC.
-
-    :param value: ISO 8601 string, e.g. ``"2017-02-16T19:49:32.771Z"``.
-    :returns: The timestamp.
-    :raises MatchbookDecodeError: If ``value`` is not an ISO 8601 date-time.
-    """
-    match = ISO_DATETIME.match(value)
-    if not match:
-        raise MatchbookDecodeError(f"not an ISO 8601 date-time: {value!r}")
-    text = match["base"]
-    if match["frac"]:
-        text += "." + match["frac"][:6].ljust(6, "0")
-    tz = match["tz"]
-    if tz and tz != "Z":
-        text += tz if ":" in tz else f"{tz[:3]}:{tz[3:]}"
-    parsed = datetime.fromisoformat(text)
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 def format_datetime(value: datetime) -> str:
@@ -94,138 +37,54 @@ def to_epoch(value: datetime) -> int:
 
 
 @cache
-def get_fields(cls: type) -> dict[str, Any]:
+def decoder(tp: Any) -> msgspec.json.Decoder[Any]:
     """
-    Resolve a dataclass's init field types, cached per class.
-
-    :param cls: Model class.
-    :returns: Field name to resolved type.
+    A JSON decoder for ``tp``, built once per type.
     """
-    hints = typing.get_type_hints(cls)
-    return {f.name: hints[f.name] for f in dataclasses.fields(cls) if f.init}
+    # Not strict: ids the API sends as numeric strings become ints where the model
+    # says so.
+    return msgspec.json.Decoder(tp, strict=False)
 
 
 def decode(tp: Any, value: Any) -> Any:
     """
-    Convert decoded JSON into ``tp``.
+    Convert a JSON body, or decoded JSON, into ``tp``.
 
-    Models ignore keys they don't declare; a union of models picks the one whose
-    fields cover most of the object's keys. Ids the API sends as numeric strings
-    are converted to ``int`` where the model declares one.
+    Models ignore keys they don't declare. Ids the API sends as numeric strings
+    become ``int`` where the model declares one, and a field sent as ``null``
+    keeps its default.
 
     :param tp: A model, ``list[...]``, ``dict[str, ...]``, ``X | None``, ``datetime``,
         ``Literal`` alias or scalar.
-    :param value: Decoded JSON value.
+    :param value: A JSON body as ``bytes``, or decoded JSON.
     :returns: The converted value; ``None`` stays ``None``.
     :raises MatchbookDecodeError: If ``value`` doesn't have the shape of ``tp``.
     """
-    return None if value is None else decoder(tp)(value)
-
-
-@cache
-def decoder(tp: Any) -> Callable[[Any], Any]:
-    """
-    A function converting a non-null JSON value into ``tp``, worked out once per type:
-    ``decode`` runs on every response, and big ones repeat the same models many times.
-    """
-    origin = typing.get_origin(tp)
-
-    if origin in (Union, types.UnionType):
-        options = [a for a in typing.get_args(tp) if a is not type(None)]
-        models = [o for o in options if dataclasses.is_dataclass(o)]
-        if len(options) == 1 or not models:
-            return decoder(options[0])
-        first = decoder(options[0])
-
-        def union(value: Any) -> Any:
-            if not isinstance(value, dict):
-                return first(value)
-            # Untagged unions: the model covering most of the object's keys wins;
-            # ties go to the first.
-            keys = {to_snake_case(k) for k in value}
-            return decoder(max(models, key=lambda m: len(keys & set(get_fields(m)))))(value)
-        return checked(tp, union)
-
-    if origin is list:
-        (item,) = typing.get_args(tp)
-        each = decoder(item)
-        return checked(tp, lambda value: [None if v is None else each(v) for v in value])
-
-    if origin is dict:
-        _, item = typing.get_args(tp)
-        each = decoder(item)
-        return checked(tp, lambda value: {k: None if v is None else each(v)
-                                          for k, v in value.items()})
-
-    if origin is Literal or tp is Any:
-        return identity
-
-    if dataclasses.is_dataclass(tp):
-        return checked(tp, model_decoder(tp))
-
-    if tp is datetime:
-        return checked(tp, parse_datetime)
-
-    if tp is float:
-        return checked(tp, lambda value: float(value) if type(value) is int else value)
-
-    if tp is int:
-        return checked(tp, lambda value: int(value)
-                       if isinstance(value, str) and INTEGER.match(value) else value)
-
-    return identity
-
-
-def model_decoder(tp: Any) -> Callable[[dict[str, Any]], Any]:
-    """
-    A model's decoder: each JSON key's field, and how to decode it, looked up once per key.
-    """
-    fields = get_fields(tp)
-    keys: dict[str, tuple[str, Callable[[Any], Any], bool] | None] = {}
-    has_raw = "raw" in fields
-
-    def field(key: str) -> tuple[str, Callable[[Any], Any], bool] | None:
-        name = to_snake_case(key)
-        if name not in fields:
-            return None
-        return name, decoder(fields[name]), typing.get_origin(fields[name]) is list
-
-    def model(value: dict[str, Any]) -> Any:
-        kwargs: dict[str, Any] = {}
-        for key, item in value.items():
-            spec = keys[key] if key in keys else keys.setdefault(key, field(key))
-            if spec is None:
-                continue
-            name, each, is_list = spec
-            if item is None:
-                # A list field the API sent as null keeps its empty-list default.
-                if not is_list:
-                    kwargs[name] = None
-            else:
-                kwargs[name] = item if each is identity else each(item)
-        if has_raw and "raw" not in kwargs:
-            kwargs["raw"] = value
+    if value is None:
+        return None
+    try:
         try:
-            return tp(**kwargs)
-        except TypeError as exc:  # a required field is missing
-            raise MatchbookDecodeError(f"{tp.__name__}: {exc}") from exc
-    return model
+            if isinstance(value, bytes):
+                return decoder(tp).decode(value)
+            return msgspec.convert(value, tp, strict=False)
+        # A field the API sent as null keeps its default, which msgspec only does
+        # for an absent key. Tried last, as it is rare.
+        except msgspec.ValidationError:
+            data = msgspec.json.decode(value) if isinstance(value, bytes) else value
+            return msgspec.convert(drop_nulls(data), tp, strict=False)
+    except msgspec.MsgspecError as exc:
+        raise MatchbookDecodeError(f"cannot decode {value!r:.100} as {tp}: {exc}") from exc
 
 
-def checked(tp: Any, convert: Callable[[Any], Any]) -> Callable[[Any], Any]:
+def drop_nulls(value: Any) -> Any:
     """
-    ``convert``, raising ``MatchbookDecodeError`` for a value of the wrong shape.
+    Remove every null object member from decoded JSON.
     """
-    def run(value: Any) -> Any:
-        try:
-            return convert(value)
-        except (AttributeError, KeyError, TypeError, ValueError) as exc:
-            # Wrong shapes (a string where a list belongs, say) surface here.
-            raise MatchbookDecodeError(f"cannot decode {value!r:.100} as {tp}") from exc
-    return run
-
-
-def identity(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: drop_nulls(v) for k, v in cast(dict[str, Any], value).items()
+                if v is not None}
+    if isinstance(value, list):
+        return [drop_nulls(v) for v in cast(list[Any], value)]
     return value
 
 
@@ -233,24 +92,13 @@ def encode(value: Any) -> Any:
     """
     Convert a model, or a structure of models, to JSON-ready data.
 
-    ``None`` fields are omitted, so optional request fields are only sent when set.
+    Fields left at their default are omitted, so optional request fields are only
+    sent when set.
 
     :param value: Model, list, dict, datetime or scalar.
     :returns: The JSON-ready equivalent, with kebab-case keys.
     """
-    if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return {
-            to_kebab_case(f.name): encode(getattr(value, f.name))
-            for f in dataclasses.fields(value)
-            if f.init and f.name != "raw" and getattr(value, f.name) is not None
-        }
-    if isinstance(value, list):
-        return [encode(v) for v in value]
-    if isinstance(value, dict):
-        return {k: encode(v) for k, v in value.items()}
-    if isinstance(value, datetime):
-        return format_datetime(value)
-    return value
+    return msgspec.to_builtins(value)
 
 
 def format_query_params(params: Mapping[str, Any]) -> dict[str, Any]:

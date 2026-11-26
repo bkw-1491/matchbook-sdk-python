@@ -1,11 +1,9 @@
-from dataclasses import dataclass, field
 from datetime import datetime
 
 from matchbook.resources import BaseModel, PagedResponse, Response
 
 
-@dataclass(kw_only=True, slots=True)
-class Sport(BaseModel):
+class Sport(BaseModel, kw_only=True):
     """
     A sport.
     """
@@ -15,16 +13,14 @@ class Sport(BaseModel):
     slug: str | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class SportsResponse(PagedResponse):
+class SportsResponse(PagedResponse, kw_only=True):
     """
     One page of sports.
     """
-    sports: list[Sport] = field(default_factory=list)
+    sports: list[Sport] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class MetaTag(BaseModel):
+class MetaTag(BaseModel, kw_only=True):
     """
     A navigation tag: a sport, country, competition, location or date.
 
@@ -36,22 +32,20 @@ class MetaTag(BaseModel):
     name: str
     type: str | None = None
     url_name: str | None = None
-    meta_tags: list["MetaTag"] = field(default_factory=list)
+    meta_tags: list["MetaTag"] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class PopularSportsResponse(Response):
+class PopularSportsResponse(Response, kw_only=True):
     """
     The most popular sports in the caller's country.
     """
-    sports: list[Sport] = field(default_factory=list)
+    sports: list[Sport] = []
     country_id: str | None = None
     last_updated: datetime | None = None
-    meta_tags: list[MetaTag] = field(default_factory=list)
+    meta_tags: list[MetaTag] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class Navigation(Response):
+class Navigation(Response, kw_only=True):
     """
     The root of the navigation tree; walk ``meta_tags`` down to events' tags.
     """
@@ -59,11 +53,10 @@ class Navigation(Response):
     name: str
     tree_id: int | None = None
     url_name: str | None = None
-    meta_tags: list[MetaTag] = field(default_factory=list)
+    meta_tags: list[MetaTag] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class Price(BaseModel):
+class Price(BaseModel, kw_only=True):
     """
     One level of a runner's book.
 
@@ -88,8 +81,7 @@ def side_of(prices: list[Price], sides: tuple[str, ...]) -> list[Price]:
     return [p for p in prices if p.side in sides]
 
 
-@dataclass(kw_only=True, slots=True)
-class Runner(Response):
+class Runner(Response, kw_only=True):
     """
     A selection in a market.
 
@@ -105,7 +97,7 @@ class Runner(Response):
     volume: float | None = None
     handicap: float | None = None
     event_participant_id: int | None = None
-    prices: list[Price] = field(default_factory=list)
+    prices: list[Price] = []
 
     def available_to_back(self) -> list[Price]:
         """
@@ -124,16 +116,14 @@ class Runner(Response):
         return side_of(self.prices, ("lay", "lose"))
 
 
-@dataclass(kw_only=True, slots=True)
-class RunnersResponse(PagedResponse):
+class RunnersResponse(PagedResponse, kw_only=True):
     """
     A market's runners.
     """
-    runners: list[Runner] = field(default_factory=list)
+    runners: list[Runner] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class Market(Response):
+class Market(Response, kw_only=True):
     """
     A market on an event.
 
@@ -160,7 +150,7 @@ class Market(Response):
     number_of_winners: int | None = None
     back_overround: float | None = None
     lay_overround: float | None = None
-    runners: list[Runner] = field(default_factory=list)
+    runners: list[Runner] = []
 
     def runner(self, runner_id: int) -> Runner | None:
         """
@@ -172,16 +162,14 @@ class Market(Response):
         return next((r for r in self.runners if r.id == runner_id), None)
 
 
-@dataclass(kw_only=True, slots=True)
-class MarketsResponse(PagedResponse):
+class MarketsResponse(PagedResponse, kw_only=True):
     """
     One page of an event's markets.
     """
-    markets: list[Market] = field(default_factory=list)
+    markets: list[Market] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class EventParticipant(BaseModel):
+class EventParticipant(BaseModel, kw_only=True):
     """
     A team or competitor in an event.
     """
@@ -192,8 +180,7 @@ class EventParticipant(BaseModel):
     event_id: int | None = None
 
 
-@dataclass(kw_only=True, slots=True)
-class Event(Response):
+class Event(Response, kw_only=True):
     """
     A sporting event.
 
@@ -210,11 +197,11 @@ class Event(Response):
     in_running_flag: bool | None = None
     allow_live_betting: bool | None = None
     volume: float | None = None
-    category_id: list[int] = field(default_factory=list)
-    markets: list[Market] = field(default_factory=list)
-    market_ids: list[int] = field(default_factory=list)
-    meta_tags: list[MetaTag] = field(default_factory=list)
-    event_participants: list[EventParticipant] = field(default_factory=list)
+    category_id: list[int] = []
+    markets: list[Market] = []
+    market_ids: list[int] = []
+    meta_tags: list[MetaTag] = []
+    event_participants: list[EventParticipant] = []
 
     def market(self, market_id: int) -> Market | None:
         """
@@ -226,32 +213,29 @@ class Event(Response):
         return next((m for m in self.markets if m.id == market_id), None)
 
 
-@dataclass(kw_only=True, slots=True)
-class EventsResponse(PagedResponse):
+class EventsResponse(PagedResponse, kw_only=True):
     """
     One page of events, ordered by start time.
     """
-    events: list[Event] = field(default_factory=list)
+    events: list[Event] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class PopularMarketsResponse(Response):
+class PopularMarketsResponse(Response, kw_only=True):
     """
     The most popular markets, with their events.
 
     By default ``events`` and ``markets`` are flat lists joined on ``Event.market_ids``;
     with ``old_format=True`` the markets are nested in ``Event.markets`` instead.
     """
-    events: list[Event] = field(default_factory=list)
-    markets: list[Market] = field(default_factory=list)
+    events: list[Event] = []
+    markets: list[Market] = []
 
 
-@dataclass(kw_only=True, slots=True)
-class PricesResponse(Response):
+class PricesResponse(Response, kw_only=True):
     """
     A runner's book.
     """
-    prices: list[Price] = field(default_factory=list)
+    prices: list[Price] = []
 
     def available_to_back(self) -> list[Price]:
         """

@@ -63,7 +63,8 @@ class BettingEndpoints(Endpoints):
         except MatchbookAPIError as exc:
             if exc.status_code != 400 or not isinstance(exc.body, dict) or "offers" not in exc.body:
                 raise
-            result = decode(OffersResponse, exc.body)
+            result = decode(OffersResponse, exc.response.content)
+            result.raw_json = exc.response.content
             result.sent_at = exc.sent_at
             result.received_at = exc.received_at
             result.latency_ms = exc.latency_ms
