@@ -1,6 +1,6 @@
 import itertools
 
-from conftest import check
+from conftest import FakeMatchbook, check
 
 from matchbook import MatchbookClient
 from matchbook.markets import Event, Market, Runner
@@ -18,10 +18,10 @@ def test_sports(client: MatchbookClient):
 
 def test_navigation(client: MatchbookClient):
     """
-    The navigation tree has sports beneath its root.
+    The navigation trees have sports beneath their roots.
     """
-    root = check(client.get_navigation())
-    assert any(tag.type == "SPORT" for tag in root.meta_tags)
+    trees = check(client.get_navigation()).trees
+    assert any(tag.type == "SPORT" for tree in trees for tag in tree.meta_tags)
 
 
 def test_events(client: MatchbookClient, open_event: Event):
@@ -35,14 +35,15 @@ def test_events(client: MatchbookClient, open_event: Event):
     assert [m.id for m in one.markets] == [m.id for m in open_event.markets]
 
 
-def test_events_paginate(client: MatchbookClient):
+def test_events_paginate(client: MatchbookClient, http: FakeMatchbook):
     """
     Paging walks forward without repeating events.
     """
     pages = list(itertools.islice(paginate(client.get_events, sport_ids=[15], per_page=5), 3))
     ids = [e.id for page in pages for e in page.events]
     assert len(ids) == len(set(ids))
-    assert [p.offset for p in pages] == [0, 5, 10][:len(pages)]
+    assert [p.offset for p in pages] == [0, 5, 10]
+    assert [s["params"].get("offset") for s in http.sent[-3:]] == ["0", "5", "10"]
 
 
 def test_markets(client: MatchbookClient, open_event: Event, open_market: Market):

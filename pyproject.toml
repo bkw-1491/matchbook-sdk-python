@@ -45,7 +45,6 @@ module-name = "matchbook"
 dev = [
     "pyright>=1.1.400",
     "pytest>=9.1.1",
-    "python-dotenv>=1.2.4",
     "ruff>=0.16.10",
 ]
 

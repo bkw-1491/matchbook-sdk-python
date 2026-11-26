@@ -1,7 +1,5 @@
-import os
-
 import pytest
-from conftest import ALLOW_BETTING, check
+from conftest import FakeMatchbook, check
 
 from matchbook import MatchbookAPIError, MatchbookClient
 from matchbook.execution import MAX_PRICE, subtract_ticks
@@ -46,14 +44,11 @@ def test_positions(client: MatchbookClient):
     check(client.get_positions())
 
 
-@pytest.mark.skipif(not ALLOW_BETTING, reason="set MATCHBOOK_ALLOW_BETTING=1 to place offers")
 def test_offer_lifecycle(client: MatchbookClient, open_runner: Runner):
     """
     An offer can be submitted, read, edited and cancelled.
-
-    Backs at the top of the ladder so it rests unmatched; at worst it costs the stake.
     """
-    stake = float(os.environ.get("MATCHBOOK_TEST_STAKE", "1"))
+    stake = 1.0
     placed = check(client.submit_offer(
         open_runner.id, "back", MAX_PRICE, stake, odds_type="DECIMAL")).offers[0]
     offer_id = placed.id
@@ -68,7 +63,8 @@ def test_offer_lifecycle(client: MatchbookClient, open_runner: Runner):
 
         new_odds = subtract_ticks(MAX_PRICE, 1)
         edited = check(client.edit_offer(
-            offer_id, new_odds=new_odds, current_odds=MAX_PRICE, current_stake=stake))
+            offer_id, new_odds=new_odds, new_stake=stake, current_odds=MAX_PRICE,
+            current_stake=stake))
         assert edited.offer_edit and edited.offer_edit.status == "applied"
         assert edited.decimal_odds == new_odds
 
@@ -80,19 +76,11 @@ def test_offer_lifecycle(client: MatchbookClient, open_runner: Runner):
     assert cancelled.status == "cancelled"
 
 
-@pytest.mark.skipif(not ALLOW_BETTING, reason="set MATCHBOOK_ALLOW_BETTING=1 to place offers")
-def test_cancel_offers_by_runner(client: MatchbookClient, open_runner: Runner):
+def test_cancel_offers_by_runner(client: MatchbookClient, http: FakeMatchbook, open_runner: Runner):
     """
-    Cancelling by runner cancels only that runner's offers.
+    Cancelling by runner sends the runner and cancels only its offers.
     """
-    stake = float(os.environ.get("MATCHBOOK_TEST_STAKE", "1"))
-    placed = client.submit_offer(open_runner.id, "back", MAX_PRICE, stake).offers[0]
-    offer_id = placed.id
-    assert offer_id is not None, placed.errors
-    try:
-        result = check(client.cancel_offers(runner_ids=[open_runner.id]))
-    except MatchbookAPIError:
-        client.cancel_offer(offer_id)
-        raise
-    assert offer_id in [o.id for o in result.offers]
-    assert {o.runner_id for o in result.offers} == {open_runner.id}
+    result = check(client.cancel_offers(runner_ids=[open_runner.id]))
+    assert http.sent[-1]["params"]["runner-ids"] == str(open_runner.id)
+    assert result.offers and {o.runner_id for o in result.offers} == {open_runner.id}
+    assert {o.status for o in result.offers} == {"cancelled"}

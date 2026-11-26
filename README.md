@@ -99,7 +99,6 @@ add_ticks(1.99, 2)                   # 2.02
 
 ## Tests
 
-The live tests read `MATCHBOOK_USERNAME` and `MATCHBOOK_PASSWORD` from the
-environment or `.env`, and skip without them. Matchbook has no sandbox, so the
-tests that place offers also need `MATCHBOOK_ALLOW_BETTING=1`; they back at
-1000.0 with `MATCHBOOK_TEST_STAKE` (default 1) and cancel straight away.
+`uv run pytest` runs offline. The endpoint tests talk to a fake API in
+`tests/conftest.py` that answers each request with its example body from
+`tests/samples.json`, and check every response matches its model exactly.

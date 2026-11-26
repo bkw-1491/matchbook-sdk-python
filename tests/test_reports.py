@@ -1,14 +1,17 @@
-from conftest import NOW, WEEK_AGO, check
+from conftest import NOW, WEEK_AGO, FakeMatchbook, check
 
 from matchbook import MatchbookClient
+from matchbook.utils import format_datetime
 
 
-def test_transactions(client: MatchbookClient):
+def test_transactions(client: MatchbookClient, http: FakeMatchbook):
     """
-    Wallet transactions can be read for a window.
+    Wallet transactions can be read for a window, sent as UTC timestamps.
     """
-    page = check(client.get_transactions(after=WEEK_AGO, before=NOW, per_page=10))
-    assert all(WEEK_AGO <= t.time <= NOW for t in page.transactions)
+    assert check(client.get_transactions(after=WEEK_AGO, before=NOW, per_page=10)).transactions
+    params = http.sent[-1]["params"]
+    assert (params["after"], params["before"]) == (
+        format_datetime(WEEK_AGO), format_datetime(NOW))
 
 
 def test_current_offers_and_bets(client: MatchbookClient):
@@ -19,9 +22,9 @@ def test_current_offers_and_bets(client: MatchbookClient):
     check(client.get_current_bets())
 
 
-def test_settled_bets(client: MatchbookClient):
+def test_settled_bets(client: MatchbookClient, http: FakeMatchbook):
     """
     Settled bets can be read for a window.
     """
-    page = check(client.get_settled_bets(after=WEEK_AGO, before=NOW))
-    assert all(m.settled_time is None or m.settled_time >= WEEK_AGO for m in page.markets)
+    assert check(client.get_settled_bets(after=WEEK_AGO, before=NOW)).markets
+    assert set(http.sent[-1]["params"]) >= {"after", "before"}

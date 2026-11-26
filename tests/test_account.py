@@ -1,34 +1,30 @@
-import os
 from datetime import datetime, timezone
 
 import pytest
-from conftest import CREDENTIALS, check
+from conftest import FakeMatchbook, check
 
 from matchbook import MatchbookAPIError, MatchbookClient
 
 
-def test_login_authenticates_later_calls(client: MatchbookClient):
+def test_login_authenticates_later_calls(http: FakeMatchbook):
     """
-    Logging in stores the token, turning a 401 into a successful call; logging
-    out clears it and ends the session.
+    Logging in stores the token and sends it on later calls; logging out clears it.
     """
-    fresh = MatchbookClient(*(os.environ[name] for name in CREDENTIALS))
+    fresh = MatchbookClient("user", "pass", session=http)
     with pytest.raises(MatchbookAPIError) as error:
         fresh.get_balance()
     assert error.value.status_code == 401
 
-    session = check(fresh.login())
+    session = check(fresh.login(mfa_code="123"))
+    assert http.sent[-1]["json"] == {"username": "user", "password": "pass", "mfa-code": "123"}
     assert fresh.conn.session_token == session.session_token
     assert session.account and session.account.username
     assert check(fresh.get_session()).session_token == session.session_token
+    assert http.sent[-1]["headers"]["session-token"] == session.session_token
     assert fresh.get_balance().id
 
     check(fresh.logout())
     assert fresh.conn.session_token is None
-    fresh.conn.session_token = session.session_token
-    with pytest.raises(MatchbookAPIError) as error:
-        fresh.get_session()
-    assert error.value.status_code == 401
 
 
 def test_get_account_and_balance(client: MatchbookClient):
@@ -43,9 +39,9 @@ def test_get_account_and_balance(client: MatchbookClient):
 
 def test_get_account_sports(client: MatchbookClient):
     """
-    The sports the account has bet on can be read.
+    The sports the account has bet on can be read, from the bare array Matchbook sends.
     """
-    check(client.get_account_sports())
+    assert check(client.get_account_sports()).sports == []
 
 
 def test_countries_and_regions(client: MatchbookClient):
@@ -54,7 +50,7 @@ def test_countries_and_regions(client: MatchbookClient):
     """
     countries = check(client.get_countries()).countries
     ireland = next(c for c in countries if c.country_code == "IE")
-    assert check(client.get_regions(ireland.country_id)).regions
+    check(client.get_regions(ireland.country_id))
 
 
 def test_responses_and_errors_are_timed(client: MatchbookClient):
@@ -65,10 +61,10 @@ def test_responses_and_errors_are_timed(client: MatchbookClient):
     before = datetime.now(timezone.utc)
     result = client.get_balance()
     assert before <= result.sent_at <= result.received_at <= datetime.now(timezone.utc)
-    assert 0 < result.latency_ms < 30_000
+    assert 0 <= result.latency_ms < 30_000
 
     with pytest.raises(MatchbookAPIError) as error:
         client.get_offer(1)
     failed = error.value
     assert result.received_at <= failed.sent_at <= failed.received_at
-    assert 0 < failed.latency_ms < 30_000
+    assert 0 <= failed.latency_ms < 30_000

@@ -1,77 +1,120 @@
-import os
+import json
 import types
 import typing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
 import msgspec
 import pytest
-from dotenv import load_dotenv
+import requests
 
 from matchbook import MatchbookClient
 from matchbook.markets import Event, Market, Runner
 from matchbook.resources import TIMINGS, BaseModel
 
-load_dotenv(Path(__file__).parents[1] / ".env")
-
-
 M = typing.TypeVar("M", bound=BaseModel)
 NOW = datetime.now(timezone.utc)
 WEEK_AGO = NOW - timedelta(days=7)
-CREDENTIALS = ("MATCHBOOK_USERNAME", "MATCHBOOK_PASSWORD")
 
-# Matchbook has no sandbox: tests that place offers only run when this is "1".
-ALLOW_BETTING = os.environ.get("MATCHBOOK_ALLOW_BETTING") == "1"
+# Example response bodies, keyed by ``"METHOD /path"``. Each entry is a response
+# ``{"body": ..., "status": 200}``, or a list of them told apart by ``"params"``:
+# the first whose params are all in the request's query answers it.
+SAMPLES: dict[str, Any] = json.loads((Path(__file__).parent / "samples.json").read_text())
+
+# Paths answered without a session token.
+PUBLIC = {"POST /bpapi/rest/security/session", "GET /bpapi/rest/lookups/countries"}
+UNAUTHORIZED = {"errors": [{"messages": ["You are not logged in."], "codes": ["UNAUTHORIZED"]}]}
+NOT_FOUND = {"errors": [{"messages": ["Not found."], "codes": ["NOT_FOUND"]}]}
 
 
-@pytest.fixture(scope="session")
-def client() -> typing.Iterator[MatchbookClient]:
+class FakeMatchbook(requests.Session):
     """
-    A logged-in client; skips when credentials are missing. Logs out at the end.
+    Answers each request with its sample from ``samples.json`` and records what was sent.
+
+    Requests other than ``PUBLIC`` ones without a ``session-token`` get a 401; a
+    path with no sample gets a 404.
     """
-    missing = [name for name in CREDENTIALS if not os.environ.get(name)]
-    if missing:
-        pytest.skip(f"credentials not set: {', '.join(missing)}")
-    live = MatchbookClient(*(os.environ[name] for name in CREDENTIALS))
-    live.login()
-    yield live
-    live.logout()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.sent: list[dict[str, Any]] = []
+
+    def request(self, method, url, params=None, data=None, headers=None, **kwargs):  # type: ignore[override]
+        params = dict(params or {})
+        body = None if data is None else json.loads(data)
+        self.sent.append({"method": method, "url": url, "params": params,
+                          "json": body, "headers": headers or {}})
+        route = f"{method} {urlsplit(url).path}"
+        status, reply = self.answer(route, params, headers or {})
+        response = requests.Response()
+        response.status_code = status
+        response._content = json.dumps(reply).encode()
+        response.reason = requests.status_codes._codes[status][0].replace("_", " ").title()
+        response.url = url
+        return response
+
+    def answer(
+        self,
+        route: str,
+        params: dict[str, Any],
+        headers: dict[str, str],
+    ) -> tuple[int, Any]:
+        if route not in PUBLIC and "session-token" not in headers:
+            return 401, UNAUTHORIZED
+        options = SAMPLES.get(route)
+        if options is None:
+            return 404, NOT_FOUND
+        for option in options if isinstance(options, list) else [options]:
+            wanted = option.get("params", {})
+            if all(params.get(k) == v for k, v in wanted.items()):
+                return option.get("status", 200), option["body"]
+        return 404, NOT_FOUND
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
+def http() -> FakeMatchbook:
+    """
+    The fake API the ``client`` fixture sends to.
+    """
+    return FakeMatchbook()
+
+
+@pytest.fixture
+def client(http: FakeMatchbook) -> MatchbookClient:
+    """
+    A logged-in client talking to the fake API.
+    """
+    fake = MatchbookClient("user", "pass", session=http)
+    fake.login()
+    return fake
+
+
+@pytest.fixture
 def open_event(client: MatchbookClient) -> Event:
     """
-    An open soccer event starting at least two hours from now, with priced markets.
+    An open soccer event with priced markets.
     """
-    page = client.get_events(
-        sport_ids=[15], states=["open"], after=NOW + timedelta(hours=2),
-        include_prices=True, per_page=20)
-    for event in page.events:
-        if any(r.prices for m in event.markets for r in m.runners):
-            return event
-    pytest.skip("no open event to read")
+    page = client.get_events(sport_ids=[15], states=["open"], include_prices=True)
+    return next(e for e in page.events
+                if any(r.prices for m in e.markets for r in m.runners))
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def open_market(open_event: Event) -> Market:
     """
     An open market on ``open_event`` with runners.
     """
-    for market in open_event.markets:
-        if market.status == "open" and market.runners:
-            return market
-    pytest.skip("no open market on the event")
+    return next(m for m in open_event.markets if m.status == "open" and m.runners)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def open_runner(open_market: Market) -> Runner:
     """
     An open runner on ``open_market``.
     """
-    for runner in open_market.runners:
-        if runner.status == "open":
-            return runner
-    pytest.skip("no open runner on the market")
+    return next(r for r in open_market.runners if r.status == "open")
 
 
 def schema_errors(tp: typing.Any, value: typing.Any, path: str = "$") -> list[str]:
@@ -132,9 +175,12 @@ def schema_errors(tp: typing.Any, value: typing.Any, path: str = "$") -> list[st
 
 def check(result: M) -> M:
     """
-    Assert a live response matches its model exactly, and return it.
+    Assert a response matches its model exactly, and return it.
     """
     raw = getattr(result, "raw", None)
+    field = getattr(result, "ARRAY_FIELD", None)
+    if field and isinstance(raw, list):
+        raw = {field: raw}
     found = schema_errors(type(result), raw)
-    assert not found, f"{type(result).__name__} doesn't match the API:\n" + "\n".join(found[:20])
+    assert not found, f"{type(result).__name__} doesn't match its sample:\n" + "\n".join(found[:20])
     return result
